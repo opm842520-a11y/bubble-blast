@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Bubble Blast — Golden Rush</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:14px;display:grid;place-items:center;background:linear-gradient(145deg,#10183e,#492066);font-family:system-ui,sans-serif;color:#fff}
+.game{width:min(100%,520px);text-align:center}h1{font-size:clamp(32px,8vw,46px);margin:4px 0}.sub{opacity:.8;margin:0 0 12px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:12px 0}.pill{padding:9px 3px;border-radius:13px;background:#ffffff18;border:1px solid #ffffff2b;font-weight:750;font-size:13px}
+#field{height:min(56vh,460px);min-height:320px;position:relative;overflow:hidden;border-radius:22px;border:2px solid #ffffff40;background:radial-gradient(circle at 50% 20%,#5556a4,#20295a 72%);box-shadow:0 14px 40px #0005;touch-action:manipulation}
+.bubble{position:absolute;border:2px solid #ffffffa8;border-radius:50%;padding:0;box-shadow:inset -8px -10px 15px #0002,inset 6px 6px 12px #fff8,0 5px 12px #0003;animation:float 1.5s ease-in-out infinite alternate;cursor:pointer}
+.bubble.gold{background:radial-gradient(circle at 30% 25%,#fff7b0,#ffba08 55%,#e27b00);border:3px solid #fff2a6;box-shadow:0 0 17px #ffc400,inset -8px -8px 12px #a65c00}
+@keyframes float{to{transform:translateY(-8px) scale(1.04)}}
+.pop{position:absolute;border-radius:50%;pointer-events:none;animation:burst .35s ease-out forwards}@keyframes burst{0%{transform:scale(.3);opacity:1}100%{transform:scale(2.5);opacity:0}}
+.controls{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}button.control{border:0;border-radius:14px;padding:12px 17px;font-size:15px;font-weight:850;color:#221747;background:#ffe66d;margin-top:12px;box-shadow:0 5px 0 #c7a83b;cursor:pointer}
+button.control:active{transform:translateY(3px);box-shadow:0 2px 0 #c7a83b}
+#message{margin-top:12px;min-height:25px;font-weight:700}.hint{font-size:12px;opacity:.72;margin-top:7px}
+</style></head><body>
+<main class="game"><h1>🫧 Bubble Blast</h1><p class="sub">Golden Rush · Pop, combo, level up!</p>
+<section class="stats"><div class="pill">⭐ Score<br><span id="score">0</span></div><div class="pill">⏱️ Time<br><span id="time">30</span>s</div><div class="pill">🚀 Level<br><span id="level">1</span></div><div class="pill">🏆 Best<br><span id="best">0</span></div></section>
+<div id="field"></div><div class="controls"><button class="control" id="start">Start game</button><button class="control" id="sound">🔊 Sound on</button></div>
+<div id="message">Tap Start, then pop bubbles. Golden bubbles are worth 5 points!</div><div class="hint">Level up every 10 pops · Golden bubbles give bonus points ✨</div></main>
+<script>
+(()=>{
+const field=document.querySelector('#field'),scoreEl=document.querySelector('#score'),timeEl=document.querySelector('#time'),levelEl=document.querySelector('#level'),bestEl=document.querySelector('#best'),msg=document.querySelector('#message'),startBtn=document.querySelector('#start'),soundBtn=document.querySelector('#sound');
+let score=0,time=30,level=1,pops=0,timer,spawner,playing=false,sound=true,audio=null,lastPop=0,combo=0;
+let best=Number(localStorage.getItem('bubbleBlastBest')||0);bestEl.textContent=best;
+const colors=['#ff6b9d','#ffd166','#66e3c4','#75b9ff','#bd8cff','#ff986b'];
+function tone(freq=520){if(!sound)return;try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();let o=audio.createOscillator(),g=audio.createGain();o.type='sine';o.frequency.value=freq;g.gain.setValueAtTime(.08,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.13);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.14)}catch(e){}}
+function burst(x,y,color){let p=document.createElement('i');p.className='pop';p.style.cssText=`left:${x-13}px;top:${y-13}px;width:26px;height:26px;background:${color}`;field.appendChild(p);setTimeout(()=>p.remove(),380)}
+function addBubble(){if(!playing)return;let b=document.createElement('button');b.className='bubble';let gold=Math.random()<.14,size=gold?54:40+Math.random()*34;b.style.width=size+'px';b.style.height=size+'px';b.style.left=Math.random()*(field.clientWidth-size)+'px';b.style.top=Math.random()*(field.clientHeight-size)+'px';let color=gold?'#ffc928':colors[Math.floor(Math.random()*colors.length)];if(gold)b.classList.add('gold');else b.style.background=color;b.setAttribute('aria-label',gold?'Golden bonus bubble':'Pop bubble');
+b.addEventListener('pointerdown',e=>{e.preventDefault();if(!playing)return;let now=Date.now();combo=now-lastPop<850?combo+1:1;lastPop=now;pops++;let points=(gold?5:1)+(combo>=3?1:0);score+=points;scoreEl.textContent=score;let nextLevel=1+Math.floor(pops/10);if(nextLevel>level){level=nextLevel;levelEl.textContent=level;msg.textContent='🚀 Level '+level+' unlocked!';tone(850)}else if(gold){msg.textContent='✨ Golden bubble! +'+points+' points';tone(980)}else if(combo>=3){msg.textContent='🔥 '+combo+' combo! +'+points; tone(650)}else{msg.textContent='Nice pop! +'+points;tone(440)}let r=b.getBoundingClientRect(),f=field.getBoundingClientRect();burst(r.left-f.left+r.width/2,r.top-f.top+r.height/2,color);b.remove();if(navigator.vibrate)navigator.vibrate(12)},{once:true});field.appendChild(b);setTimeout(()=>b.remove(),Math.max(1200,2400-(level-1)*120))}
+function end(){playing=false;clearInterval(timer);clearInterval(spawner);field.innerHTML='';if(score>best){best=score;localStorage.setItem('bubbleBlastBest',best);bestEl.textContent=best;msg.textContent='🏆 New best score: '+score+'!';}else msg.textContent='⏰ Time up! Score: '+score+'. You reached level '+level+'!';startBtn.textContent='Play again'}
+function start(){clearInterval(timer);clearInterval(spawner);score=0;time=30;level=1;pops=0;combo=0;lastPop=0;playing=true;scoreEl.textContent=0;timeEl.textContent=30;levelEl.textContent=1;field.innerHTML='';msg.textContent='Go! Find the golden bubbles!';startBtn.textContent='Restart';for(let i=0;i<8;i++)addBubble();spawner=setInterval(addBubble,500);timer=setInterval(()=>{time--;timeEl.textContent=time;if(time<=0)end()},1000)}
+startBtn.addEventListener('click',start);soundBtn.addEventListener('click',()=>{sound=!sound;soundBtn.textContent=sound?'🔊 Sound on':'🔇 Sound off';if(sound)tone(660)});
+})();
+</script></body></html>
